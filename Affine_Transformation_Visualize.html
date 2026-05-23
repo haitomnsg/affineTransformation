@@ -1,0 +1,484 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Affine Transformation Visualizer</title>
+  <style>
+    :root {
+      --page-bg: linear-gradient(180deg, #f7f8fc 0%, #eef2f9 100%);
+      --surface: rgba(255, 255, 255, 0.82);
+      --surface-strong: #ffffff;
+      --surface-border: rgba(90, 101, 120, 0.14);
+      --text: #182230;
+      --text-secondary: #5b667a;
+      --shadow: 0 16px 40px rgba(24, 34, 48, 0.08);
+      --accent: #534ab7;
+      --accent-soft: rgba(83, 74, 183, 0.12);
+      --accent-blue: #185fa5;
+      --accent-green: #0f6e56;
+      --accent-amber: #854f0b;
+      --radius: 18px;
+      --radius-sm: 12px;
+      --font-sans: "Segoe UI", "Aptos", Arial, sans-serif;
+      --font-mono: "Cascadia Mono", "Consolas", "SFMono-Regular", monospace;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page-bg: radial-gradient(circle at top, #20273a 0%, #121620 56%, #0b0d13 100%);
+        --surface: rgba(20, 24, 34, 0.86);
+        --surface-strong: #171b25;
+        --surface-border: rgba(255, 255, 255, 0.12);
+        --text: #edf2ff;
+        --text-secondary: #a8b3c6;
+        --shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+        --accent: #afa9ec;
+        --accent-soft: rgba(175, 169, 236, 0.18);
+        --accent-blue: #85b7eb;
+        --accent-green: #5dcaa5;
+        --accent-amber: #ef9f27;
+      }
+    }
+
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      color: var(--text);
+      background: var(--page-bg);
+      background-attachment: fixed;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    .page {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 28px 20px 36px;
+    }
+
+    .hero {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-size: clamp(1.5rem, 2vw, 2.2rem);
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+    }
+
+    .hero p {
+      margin: 8px 0 0;
+      color: var(--text-secondary);
+      max-width: 70ch;
+      line-height: 1.55;
+      font-size: 0.98rem;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(320px, 1.08fr) minmax(360px, 0.92fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .preview,
+    .panel {
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--surface-border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .preview {
+      padding: 18px;
+      position: sticky;
+      top: 20px;
+    }
+
+    .panel {
+      padding: 18px;
+    }
+
+    .canvas-shell {
+      border-radius: calc(var(--radius) - 6px);
+      border: 1px solid var(--surface-border);
+      background: linear-gradient(180deg, rgba(255,255,255,0.7), rgba(255,255,255,0.35));
+      overflow: hidden;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .canvas-shell {
+        background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+      }
+    }
+
+    .canvas-shell canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .legend-row {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 12px;
+      padding: 2px 2px 0;
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      margin-right: 6px;
+      vertical-align: -1px;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid var(--surface-border);
+      background: var(--surface-strong);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 8px 13px;
+      font-size: 12px;
+      line-height: 1;
+      cursor: pointer;
+      transition: transform 120ms ease, border-color 120ms ease, background 120ms ease;
+    }
+
+    button:hover { transform: translateY(-1px); border-color: rgba(83, 74, 183, 0.45); }
+    button:focus-visible { outline: 2px solid rgba(83, 74, 183, 0.5); outline-offset: 2px; }
+
+    .card + .card { margin-top: 14px; }
+    .card {
+      border-radius: calc(var(--radius) - 6px);
+      border: 1px solid var(--surface-border);
+      padding: 14px 14px 12px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0.28));
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .card {
+        background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02));
+      }
+    }
+
+    .sec-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      margin: 0 0 10px;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+    }
+
+    .formula-wrap {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      line-height: 1;
+      padding: 4px 0;
+    }
+
+    .brace-group { display: flex; align-items: stretch; gap: 4px; }
+    .brace { font-size: 36px; font-weight: 200; color: var(--text-secondary); line-height: 1; display: flex; align-items: center; }
+    .matrix { display: grid; gap: 2px 10px; text-align: right; }
+    .matrix.mat2x1 { grid-template-columns: 1fr; }
+    .matrix.mat2x2 { grid-template-columns: 1fr 1fr; }
+    .matrix span { font-size: 14px; line-height: 1.7; }
+    .highlight { border-radius: 3px; padding: 1px 4px; }
+    .hl-purple { background: var(--accent-soft); color: var(--accent); }
+    .hl-teal { background: rgba(15, 110, 86, 0.14); color: var(--accent-green); }
+    .hl-blue { background: rgba(24, 95, 165, 0.14); color: var(--accent-blue); }
+    .hl-amber { background: rgba(133, 79, 11, 0.14); color: var(--accent-amber); }
+    @media (prefers-color-scheme: dark) {
+      .hl-teal { background: rgba(93, 202, 165, 0.18); }
+      .hl-blue { background: rgba(133, 183, 235, 0.18); }
+      .hl-amber { background: rgba(239, 159, 39, 0.18); }
+    }
+
+    .op, .equals { color: var(--text-secondary); font-size: 18px; }
+
+    .equation {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.8;
+      font-family: var(--font-mono);
+    }
+
+    .ctrl-row {
+      display: grid;
+      grid-template-columns: 88px minmax(0, 1fr) 52px;
+      align-items: center;
+      gap: 10px;
+      margin: 8px 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .ctrl-row label { min-width: 0; }
+    .ctrl-row input[type=range] { width: 100%; }
+    .ctrl-row span.val { text-align: right; font-family: var(--font-mono); font-size: 12px; color: var(--text); }
+
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+      .preview { position: static; }
+      .hero { align-items: start; flex-direction: column; }
+    }
+
+    @media (max-width: 640px) {
+      .page { padding: 16px 12px 24px; }
+      .preview, .panel { padding: 14px; border-radius: 16px; }
+      .ctrl-row { grid-template-columns: 64px minmax(0, 1fr) 46px; gap: 8px; }
+      .formula-wrap { font-size: 14px; }
+      .brace { font-size: 30px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <div>
+        <h1>Affine Transformation Visualizer</h1>
+        <p>Adjust translation, rotation, scale, and shear, then watch the matrix update live while the canvas redraws the transformed shape and axes.</p>
+      </div>
+    </header>
+
+    <section class="layout" aria-label="Affine transformation explorer">
+      <aside class="preview" aria-label="Canvas preview">
+        <div class="canvas-shell">
+          <canvas id="cv" width="310" height="310" aria-label="Affine transformation canvas"></canvas>
+        </div>
+        <div class="legend-row" aria-label="Canvas legend">
+          <span><span class="legend-dot" style="background:#534AB7;"></span>Transformed</span>
+          <span><span class="legend-dot" style="background:rgba(127,119,221,0.3);border:1px dashed #534AB7;"></span>Original</span>
+          <span><span class="legend-dot" style="background:#185FA5;"></span>x-axis</span>
+          <span><span class="legend-dot" style="background:#0F6E56;"></span>y-axis</span>
+        </div>
+        <div class="btn-row">
+          <button type="button" onclick="preset('identity')">Reset</button>
+          <button type="button" onclick="preset('rotate45')">Rotate 45°</button>
+          <button type="button" onclick="preset('scale')">Scale</button>
+          <button type="button" onclick="preset('shear')">Shear</button>
+          <button type="button" onclick="preset('reflect')">Reflect y</button>
+        </div>
+      </aside>
+
+      <section class="panel" aria-label="Transformation controls and formula">
+        <div class="card">
+          <div class="sec-title">Live formula</div>
+          <div class="formula-wrap">
+            <div class="brace-group">
+              <div class="brace">{</div>
+              <div class="matrix mat2x1">
+                <span>x'</span>
+                <span>y'</span>
+              </div>
+              <div class="brace">}</div>
+            </div>
+            <span class="equals">=</span>
+            <div class="brace-group">
+              <div class="brace">[</div>
+              <div class="matrix mat2x2" id="mat-vals">
+                <span class="highlight hl-purple" id="va">1.00</span>
+                <span class="highlight hl-teal" id="vb">0.00</span>
+                <span class="highlight hl-teal" id="vc">0.00</span>
+                <span class="highlight hl-purple" id="vd">1.00</span>
+              </div>
+              <div class="brace">]</div>
+            </div>
+            <div class="brace-group">
+              <div class="brace">[</div>
+              <div class="matrix mat2x1">
+                <span>x</span>
+                <span>y</span>
+              </div>
+              <div class="brace">]</div>
+            </div>
+            <span class="op">+</span>
+            <div class="brace-group">
+              <div class="brace">[</div>
+              <div class="matrix mat2x1">
+                <span class="highlight hl-amber" id="vtx">0</span>
+                <span class="highlight hl-amber" id="vty">0</span>
+              </div>
+              <div class="brace">]</div>
+            </div>
+          </div>
+          <div class="equation">
+            x' = <span class="hl-purple highlight" id="fa">a</span>·x + <span class="hl-teal highlight" id="fb">b</span>·y + <span class="hl-amber highlight" id="ftx">tx</span><br>
+            y' = <span class="hl-teal highlight" id="fc">c</span>·x + <span class="hl-purple highlight" id="fd">d</span>·y + <span class="hl-amber highlight" id="fty">ty</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="sec-title">Translate</div>
+          <div class="ctrl-row"><label for="tx">tx</label><input type="range" id="tx" min="-80" max="80" value="0" step="1" oninput="draw()"><span class="val" id="txv">0</span></div>
+          <div class="ctrl-row"><label for="ty">ty</label><input type="range" id="ty" min="-80" max="80" value="0" step="1" oninput="draw()"><span class="val" id="tyv">0</span></div>
+        </div>
+
+        <div class="card">
+          <div class="sec-title">Rotate</div>
+          <div class="ctrl-row"><label for="rot">angle</label><input type="range" id="rot" min="-180" max="180" value="0" step="1" oninput="draw()"><span class="val" id="rotv">0°</span></div>
+        </div>
+
+        <div class="card">
+          <div class="sec-title">Scale</div>
+          <div class="ctrl-row"><label for="sx">sx (a)</label><input type="range" id="sx" min="0.1" max="3" value="1" step="0.05" oninput="draw()"><span class="val" id="sxv">1.00</span></div>
+          <div class="ctrl-row"><label for="sy">sy (d)</label><input type="range" id="sy" min="-3" max="3" value="1" step="0.05" oninput="draw()"><span class="val" id="syv">1.00</span></div>
+        </div>
+
+        <div class="card">
+          <div class="sec-title">Shear</div>
+          <div class="ctrl-row"><label for="shx">shx (b)</label><input type="range" id="shx" min="-2" max="2" value="0" step="0.05" oninput="draw()"><span class="val" id="shxv">0.00</span></div>
+          <div class="ctrl-row"><label for="shy">shy (c)</label><input type="range" id="shy" min="-2" max="2" value="0" step="0.05" oninput="draw()"><span class="val" id="shyv">0.00</span></div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const cv = document.getElementById('cv');
+    const ctx = cv.getContext('2d');
+    const W = 310, H = 310, CX = W / 2, CY = H / 2, SC = 40;
+
+    function g(id) { return document.getElementById(id); }
+    function s(id, v) { g(id).textContent = v; }
+    function fv(n, d = 2) { return parseFloat(n).toFixed(d); }
+
+    function getP() {
+      return {
+        tx: +g('tx').value, ty: +g('ty').value,
+        rot: +g('rot').value * Math.PI / 180,
+        sx: +g('sx').value, sy: +g('sy').value,
+        shx: +g('shx').value, shy: +g('shy').value
+      };
+    }
+
+    function buildM({ rot, sx, sy, shx, shy }) {
+      const cr = Math.cos(rot), sr = Math.sin(rot);
+      return [
+        cr * sx + -sr * shy,
+        cr * shx + -sr * sy,
+        sr * sx + cr * shy,
+        sr * shx + cr * sy
+      ];
+    }
+
+    function affine([a, b, c, d], x, y, tx, ty) {
+      return [a * x + b * y + tx, c * x + d * y + ty];
+    }
+
+    function tc(px, py) { return [CX + px * SC, CY - py * SC]; }
+
+    function draw() {
+      const p = getP();
+      const M = buildM(p);
+      const [a, b, c, d] = M;
+      const tx = p.tx / SC, ty = -p.ty / SC;
+
+      s('txv', p.tx); s('tyv', p.ty);
+      s('rotv', g('rot').value + '°');
+      s('sxv', fv(p.sx)); s('syv', fv(p.sy));
+      s('shxv', fv(p.shx)); s('shyv', fv(p.shy));
+
+      s('va', fv(a)); s('vb', fv(b)); s('vc', fv(c)); s('vd', fv(d));
+      s('vtx', fv(tx)); s('vty', fv(ty));
+      s('fa', fv(a)); s('fb', fv(b)); s('fc', fv(c)); s('fd', fv(d));
+      s('ftx', fv(tx)); s('fty', fv(ty));
+
+      ctx.clearRect(0, 0, W, H);
+      const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+
+      const gCol = dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+      const axCol = dark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.18)';
+
+      ctx.strokeStyle = gCol; ctx.lineWidth = 0.5;
+      for (let i = -7; i <= 7; i++) {
+        ctx.beginPath(); ctx.moveTo(...tc(i, -8)); ctx.lineTo(...tc(i, 8)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(...tc(-8, i)); ctx.lineTo(...tc(8, i)); ctx.stroke();
+      }
+      ctx.strokeStyle = axCol; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, CY); ctx.lineTo(W, CY); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(CX, 0); ctx.lineTo(CX, H); ctx.stroke();
+
+      const shape = [[-2, -1], [2, -1], [2, 1], [-2, 1]];
+      const shapeClosed = [...shape, [-2, -1]];
+
+      ctx.strokeStyle = dark ? 'rgba(175,169,236,0.35)' : 'rgba(83,74,183,0.28)';
+      ctx.fillStyle = dark ? 'rgba(175,169,236,0.07)' : 'rgba(83,74,183,0.06)';
+      ctx.lineWidth = 1.2; ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      shapeClosed.forEach(([x, y], i) => { const [cx, cy] = tc(x, y); i === 0 ? ctx.moveTo(cx, cy) : ctx.lineTo(cx, cy); });
+      ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+
+      const tGridCol = dark ? 'rgba(133,183,235,0.18)' : 'rgba(24,95,165,0.12)';
+      ctx.strokeStyle = tGridCol; ctx.lineWidth = 0.6;
+      for (let i = -5; i <= 5; i++) {
+        const [x0, y0] = affine(M, -5, i, tx, ty); const [x1, y1] = affine(M, 5, i, tx, ty);
+        const [x2, y2] = affine(M, i, -5, tx, ty); const [x3, y3] = affine(M, i, 5, tx, ty);
+        ctx.beginPath(); ctx.moveTo(...tc(x0, y0)); ctx.lineTo(...tc(x1, y1)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(...tc(x2, y2)); ctx.lineTo(...tc(x3, y3)); ctx.stroke();
+      }
+
+      const orig = affine(M, 0, 0, tx, ty);
+      const xEnd = affine(M, 2.5, 0, tx, ty);
+      const yEnd = affine(M, 0, 2.5, tx, ty);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = dark ? '#85B7EB' : '#185FA5';
+      ctx.beginPath(); ctx.moveTo(...tc(...orig)); ctx.lineTo(...tc(...xEnd)); ctx.stroke();
+      ctx.strokeStyle = dark ? '#5DCAA5' : '#0F6E56';
+      ctx.beginPath(); ctx.moveTo(...tc(...orig)); ctx.lineTo(...tc(...yEnd)); ctx.stroke();
+
+      const tShape = [...shape, shape[0]].map(([x, y]) => affine(M, x, y, tx, ty));
+      ctx.strokeStyle = dark ? '#AFA9EC' : '#534AB7';
+      ctx.fillStyle = dark ? 'rgba(175,169,236,0.18)' : 'rgba(83,74,183,0.12)';
+      ctx.lineWidth = 2; ctx.setLineDash([]);
+      ctx.beginPath();
+      tShape.forEach(([x, y], i) => { const [cx, cy] = tc(x, y); i === 0 ? ctx.moveTo(cx, cy) : ctx.lineTo(cx, cy); });
+      ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = dark ? '#E0DDF5' : '#3C3489';
+      ctx.beginPath(); ctx.arc(...tc(...orig), 3.5, 0, 2 * Math.PI); ctx.fill();
+    }
+
+    function preset(name) {
+      const set = (id, v) => { g(id).value = v; };
+      set('tx', 0); set('ty', 0); set('rot', 0); set('sx', 1); set('sy', 1); set('shx', 0); set('shy', 0);
+      if (name === 'rotate45') set('rot', 45);
+      else if (name === 'scale') { set('sx', 1.8); set('sy', 0.7); }
+      else if (name === 'shear') set('shx', 0.9);
+      else if (name === 'reflect') set('sy', -1);
+      draw();
+    }
+
+    draw();
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+  </script>
+</body>
+</html>
